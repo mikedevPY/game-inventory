@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 30'%3E%3Cpath fill='%23d4002a' d='M1 4q0-3 3-3h18q3 0 3 3v25h-5v-3H6v3H1z'/%3E%3Cpath fill='%23fff' d='M6 6h14v11H6z'/%3E%3C/svg%3E">
+<title>Game inventory</title>
+<meta name="claude:search" content="A minimalist videogame collection tracker. Add games with a title, platform and genre picked from a list or typed, tick off the ones they finished, mark 100% achievements, keep a separate watchlist and a history of what left it, keep everything in one CSV file on their own computer, see line charts of how many games are owned per platform and per genre and bar charts of how many are finished and the genres they lean towards, then search the list or sort it A to Z, Z to A, by genre or by platform. Plain black and white design with a small coloured cartridge beside each game and a light or dark mode switch. Also known as a game library, backlog or collection list.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light!important;--bg:#fff;--ink:#141416;--soft:#5f5f66;--line:#e2e2e4;--field:#f3f3f4;--edge:#8a8a91;--hot:#d4002a;--genre:#b838a8}
+:root[data-mode=dark]{color-scheme:dark!important;--bg:#111113;--ink:#f3f3f1;--soft:#a6a6ad;--line:#2d2d31;--field:#1d1d20;--edge:#77777f;--hot:#ff5c74;--genre:#d65fc6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Rethink Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:960px;margin:auto;padding:clamp(20px,4vw,52px) max(4vw,16px) 110px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:clamp(20px,3vw,36px)}
+h1{font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.025em;margin:0}
+input,button{font:inherit;color:inherit;border-radius:8px;min-height:44px}
+input{width:100%;background:var(--field);border:1px solid transparent;padding:0 14px}
+input::placeholder{color:var(--soft);opacity:1}
+button{border:0;background:none;padding:0 16px;cursor:pointer;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.main{background:var(--ink);color:var(--bg);font-weight:700}
+label{display:block;font-size:14px;color:var(--soft)}
+label input{display:block;margin-top:4px;color:var(--ink);font-size:16px}
+.cb{position:relative}.cb input{margin-top:4px;padding-right:44px}
+.cb>button{position:absolute;right:0;bottom:0;width:44px;padding:0}
+.cb>button::after{content:"";display:block;width:8px;height:8px;margin:-4px auto 0;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cb.fin input{padding-right:36px}
+.pop{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;max-height:272px;overflow-y:auto;background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:4px;box-shadow:0 8px 24px #0003}
+.pop div{padding:8px 10px;border-radius:5px;cursor:pointer;overflow-wrap:anywhere}
+.pop [aria-selected=true],.pop div:hover{background:var(--ink);color:var(--bg)}
+.tabs{display:flex;gap:28px;margin-top:clamp(28px,4vw,44px);border-bottom:1px solid var(--line)}
+.tabs button{padding:0;min-height:52px;font-size:20px;font-weight:800;color:var(--soft);border-radius:0}
+.tabs [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -2px var(--hot)}
+.none{color:var(--soft);padding:24px 0;margin:0}
+
+.charts{display:grid;gap:32px;padding-top:28px}
+.charts h2,.taste h2{font-size:16px;margin:0 0 12px}
+.chart{display:flex;align-items:flex-end;overflow-x:auto;padding:4px 0}
+.col{flex:1 0 64px;display:flex;flex-direction:column;text-align:center}
+.col b{font-size:14px;font-weight:700;line-height:1.4}
+.col i{display:block;width:min(calc(100% - 12px),44px);margin:4px auto 0;height:max(3px,calc(var(--h) * 1.4px));background:var(--c,var(--ink));border-radius:4px 4px 0 0}
+#byF,#byA{max-width:420px;margin-top:14px}#byF i,#byA i{width:min(calc(100% - 12px),72px)}
+.col span{border-top:2px solid var(--ink);padding:6px 4px 0;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.taste{border-top:1px solid var(--line);margin-top:32px;padding-top:24px}
+.taste strong{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.15;letter-spacing:-.02em}
+.taste strong+span{display:block;color:var(--soft);margin-top:6px}
+.line{overflow-x:auto}.line text{font-size:13px;fill:var(--soft);text-anchor:middle}.line .v{font-size:14px;font-weight:700;fill:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:18px 0 4px;font-size:14px;color:var(--soft)}
+.key div{display:flex;align-items:center;gap:7px}.key i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.lean{display:grid;grid-template-columns:clamp(84px,15%,130px) minmax(0,1fr) 84px;gap:0 14px;align-items:center;margin-top:14px;overflow-wrap:anywhere;line-height:1.3}
+.lean b{text-align:right;white-space:nowrap}.lean div{display:flex;gap:2px;width:var(--w)}
+.lean i{height:22px;flex:var(--n) 1 0;background:var(--c)}.lean i:last-child{border-radius:0 4px 4px 0}
+.taste .lean small{grid-column:2/-1;font-size:13px;color:var(--soft);margin-top:3px}
+#mode{display:flex;flex:none;white-space:nowrap;align-items:center;gap:10px;padding:0;font-size:15px}
+#mode i{width:46px;height:26px;border-radius:13px;border:2px solid var(--ink);position:relative}
+#mode i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--ink);transition:transform .15s}
+#mode[aria-checked=true] i::after{transform:translateX(20px)}
+#add{display:grid;grid-template-columns:2fr 1.2fr 1.2fr 112px auto;gap:10px;align-items:end}
+#add.wl{grid-template-columns:2fr 1.2fr 1.2fr auto}#add.pc.wl{grid-template-columns:1.6fr 1fr 1fr 1fr auto}
+#add.pc{grid-template-columns:1.6fr 1fr 1fr 1fr 104px auto}input::placeholder{text-overflow:ellipsis}input:placeholder-shown{text-overflow:ellipsis}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:clamp(24px,4vw,44px) 0 8px}
+#q{flex:1 1 240px;width:auto;background:none;border:1px solid var(--edge)}
+#sort{display:flex;gap:2px;border:0;margin:0;padding:0}
+#sort button{padding:0 12px;color:var(--soft)}
+#sort [aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--hot);border-radius:0}
+#desc{margin:16px 0 0;font-size:17px;color:var(--soft)}#desc+.bar{margin-top:clamp(24px,4vw,44px)}#desc:not([hidden])+.bar{margin-top:16px}
+#info{color:var(--soft);font-size:15px;margin:0;min-height:24px}
+h2{font-size:20px;line-height:1.2;font-weight:800;margin:30px 0 4px}
+h2 span{color:var(--soft);font-weight:400;margin-left:6px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:26px 2fr 1fr 1fr 176px auto;gap:0 14px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+li b{font-weight:700;font-size:18px;line-height:1.3}
+li span{color:var(--soft)}
+li button{padding:0 10px;color:var(--soft)}li button:hover{color:var(--ink)}
+.ticks .tick{min-height:36px}.at small{display:block;font-size:13px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px clamp(24px,5vw,56px)}
+.tick{display:flex;align-items:center;gap:9px;min-height:44px;font-size:15px;cursor:pointer}
+.tick input{appearance:none;flex:none;display:grid;place-content:center;width:22px;height:22px;min-height:0;margin:0;padding:0;border:2px solid var(--edge);border-radius:5px;background:none;cursor:pointer}
+.tick input:checked{background:var(--ink);border-color:var(--ink)}
+.tick input:checked::after{content:"";width:6px;height:11px;margin-top:-3px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+li .own{padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+#data p{margin:0;color:var(--soft)}#data div{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.alt{border:1px solid var(--edge);font-weight:700}
+#file{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;border:1px solid var(--line);border-radius:10px;padding:10px 10px 10px 16px;margin-bottom:24px}
+#file.warn{border-color:var(--hot)}#file p{margin:0;flex:1 1 260px;color:var(--soft);overflow-wrap:anywhere}#file b{color:var(--ink);margin-right:6px}#fActs{display:flex;flex-wrap:wrap;gap:8px}
+#gate h2{font-size:clamp(24px,4vw,32px);margin:28px 0 8px}#gate p{max-width:52ch;margin:0 auto;color:var(--soft)}#gate #gateMsg{color:var(--hot);font-weight:500}#gate #gateWhy{font-size:14px;margin-top:20px}
+.acts2{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:24px 0 16px}.acts2 button{overflow-wrap:anywhere}
+svg{display:block}
+#empty,#gate{padding:44px 0;text-align:center}
+#empty svg,#gate svg{width:min(100%,420px);margin:0 auto 20px}
+#empty p{margin:0;color:var(--soft)}#empty strong{display:block;font-size:22px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:24px;width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 16px}dialog label{margin-bottom:14px}dialog .cb{margin-bottom:14px}dialog .cb label{margin:0}dialog[open]{overflow:visible}
+.acts{display:flex;gap:6px;margin-top:22px}.acts #del{margin-right:auto;color:var(--hot);padding-left:0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg);border-radius:10px;padding:4px 8px 4px 18px;min-height:52px}
+#toast button{text-decoration:underline;font-weight:700}
+@media(max-width:680px){
+#add,#add.pc,#add.wl,#add.pc.wl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#add>label,#add>button,#launcherBox,#add .fin{grid-column:1/-1}
+.tabs{gap:0;justify-content:space-between}.tabs button{font-size:17px}.ticks .tick{min-height:44px}#sort{width:100%;justify-content:space-between}#sort button{padding:0 8px}
+li{grid-template-columns:26px minmax(0,1fr) auto}
+li b{grid-column:2}li span{grid-column:2;font-size:15px}li span:empty{display:none}
+li .ticks,li .own{grid-column:2;grid-row:auto;justify-self:start}li svg{grid-row:1/5}li button{grid-column:3;grid-row:1/5}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<header><h1>Game inventory</h1><button id="mode" role="switch" aria-checked="false">Dark mode<i></i></button></header>
+<section id="file" hidden><p role="status"><b id="fName"></b> <span id="fMsg"></span></p><div id="fActs"></div></section>
+<section id="gate"><svg viewBox="0 0 420 110" fill="none" stroke="var(--edge)" stroke-width="2" aria-hidden="true"><use href="#shelf"/></svg>
+<h2>Open your game list</h2><p id="gateP">Your games are kept in a .csv file on your computer, and nowhere else.</p>
+<div class="acts2"><button type="button" class="main" id="again" hidden></button><button type="button" class="main" id="open">Open .csv file</button><button type="button" class="alt" id="fresh">Start a new list</button><button type="button" class="alt" id="older" hidden></button></div>
+<p id="gateMsg" role="alert"></p><p id="gateWhy" hidden></p></section>
+<div id="app" hidden><form id="add" autocomplete="off">
+<label>Title<input id="title" maxlength="200" required></label>
+<div class="cb"><label for="platform">Platform</label><input id="platform" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="platformL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all platforms"></button><div class="pop" id="platformL" role="listbox" aria-label="Platforms" hidden></div></div>
+<div class="cb"><label for="genre">Genre</label><input id="genre" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="genreL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all genres"></button><div class="pop" id="genreL" role="listbox" aria-label="Genres" hidden></div></div>
+<div class="cb" id="launcherBox" hidden><label for="launcher">Launcher</label><input id="launcher" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="launcherL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all launchers"></button><div class="pop" id="launcherL" role="listbox" aria-label="Launchers" hidden></div></div>
+<div class="cb fin" id="finBox"><label for="finished">Finished</label><input id="finished" maxlength="3" role="combobox" aria-expanded="false" aria-autocomplete="both" aria-controls="finishedL" placeholder="Y / N"><button type="button" tabindex="-1" aria-label="Show Yes and No"></button><div class="pop" id="finishedL" role="listbox" aria-label="Finished" hidden></div></div>
+<button class="main" id="addBtn">Add game</button></form>
+<div class="tabs" id="tabs" role="tablist" aria-label="Sections"><button role="tab" id="tOver" data-t="over" aria-controls="over">Overview</button><button role="tab" id="tInv" data-t="inv" aria-controls="inv">Inventory</button><button role="tab" id="tWat" data-t="watch" aria-controls="inv">Watchlist</button><button role="tab" id="tHis" data-t="hist" aria-controls="inv">History</button></div>
+<section id="over" role="tabpanel" aria-labelledby="tOver" hidden><p class="none" id="overNone">Add a game to see your overview.</p><div id="overBody"><div class="charts"><section><h2>Games per platform</h2><div class="line" id="byP"></div></section><section><h2>Games per genre</h2><div class="line" id="byG"></div></section><section id="launchBox" hidden><h2>PC games per launcher</h2><div class="chart" id="byL"></div></section></div><section class="taste" id="done"><div class="pair"><section><h2>Games finished</h2><div id="finText"></div><div class="chart" id="byF"></div></section><section><h2>100% Achievements</h2><div id="achText"></div><div class="chart" id="byA"></div></section></div></section><section class="taste"><h2>Game Owning Tendency</h2><div id="taste"></div></section></div>
+<section class="taste" id="data"><h2>Save or import</h2><p id="dataP">Save your inventory, watchlist and history as a .csv file, then import that file here on another computer.</p><div><button type="button" class="main" id="save">Save .csv file</button><button type="button" class="alt" id="import">Import .csv file</button></div><p id="io" role="status"></p></section></section>
+<section id="inv" role="tabpanel" aria-labelledby="tInv">
+<p id="desc" hidden></p>
+<div class="bar"><input id="q" type="search" placeholder="Search title, platform or genre" aria-label="Search your games" autocomplete="off">
+<div id="sort" role="group" aria-label="Sort games"><button data-s="az">A to Z</button><button data-s="za">Z to A</button><button data-s="genre">Genre</button><button data-s="platform">Platform</button></div></div>
+<p id="info" role="status"></p>
+<div id="list"></div>
+<div id="empty" hidden><svg viewBox="0 0 420 110" fill="none" stroke="var(--edge)" stroke-width="2" aria-hidden="true"><g id="shelf"><g stroke-dasharray="6 6"><path id="c" d="M20 102V22q0-8 8-8h44q8 0 8 8v80M32 28h36v34H32z"/><use href="#c" x="80"/><use href="#c" x="240"/><use href="#c" x="320"/></g><path fill="var(--hot)" stroke="none" d="M180 102V22q0-8 8-8h44q8 0 8 8v80z"/><path fill="var(--bg)" stroke="none" d="M192 28h36v34h-36z"/><path stroke="var(--ink)" stroke-width="4" d="M0 104h420"/></g></svg>
+<p><strong id="emptyT"></strong><span id="emptyS"></span></p></div></section></div>
+<input type="file" id="csv" accept=".csv,text/csv" aria-label="Choose a .csv file" hidden>
+</main>
+<dialog id="dlg" aria-labelledby="dh"><form id="edit" autocomplete="off"><h2 id="dh">Edit game</h2>
+<label>Title<input id="eTitle" maxlength="200" required></label>
+<div class="cb"><label for="ePlatform">Platform</label><input id="ePlatform" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ePlatformL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all platforms"></button><div class="pop" id="ePlatformL" role="listbox" aria-label="Platforms" hidden></div></div>
+<div class="cb"><label for="eGenre">Genre</label><input id="eGenre" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="eGenreL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all genres"></button><div class="pop" id="eGenreL" role="listbox" aria-label="Genres" hidden></div></div>
+<div class="cb" id="eLauncherBox" hidden><label for="eLauncher">Launcher</label><input id="eLauncher" maxlength="80" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="eLauncherL" placeholder="Pick or type"><button type="button" tabindex="-1" aria-label="Show all launchers"></button><div class="pop" id="eLauncherL" role="listbox" aria-label="Launchers" hidden></div></div>
+<div class="cb fin" id="eFinBox"><label for="eFinished">Finished</label><input id="eFinished" maxlength="3" role="combobox" aria-expanded="false" aria-autocomplete="both" aria-controls="eFinishedL" placeholder="Y / N"><button type="button" tabindex="-1" aria-label="Show Yes and No"></button><div class="pop" id="eFinishedL" role="listbox" aria-label="Finished" hidden></div></div>
+<div class="acts"><button type="button" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="main">Save</button></div></form></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const mem={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const PLATFORMS=['3DS','NES','SNES','Switch','PS3','PS4','PS5','XBOX360','XBoxSeriesX','WiiU','PC'];
+const LAUNCHERS=['Epic','Ubisoft Connect','Steam','GOG Galaxy','EA Sports','Rockstar','Battle.net'];
+const YESNO=['Yes','No'],yn=s=>/^y/i.test(s)?'Yes':/^n/i.test(s)?'No':'';
+const GENRES=['Action','Adventure','Fighting','Horror','Metroidvania','Party','Platformer','Puzzle','Racing','RPG','Shooter','Simulation','Sports','Strategy'];
+// Cartridge colour by platform maker
+const MAKERS=[[/playstation|^ps|vita/i,'#1f5fd6','PlayStation'],[/xbox/i,'#1a8a2b','Xbox'],[/nintendo|switch|wii|cube|\bs?nes\b|ds$|game ?boy|gba|n64/i,'#e0182d','Nintendo'],[/sega|genesis|mega ?drive|saturn|dreamcast/i,'#e88a00','Sega'],[/\bpc\b|steam|windows|\bmac/i,'#00a3b4','PC']];
+const maker=c=>MAKERS.find(m=>m[0].test(c))||[0,'#85858d','Other'];
+const cart=c=>`<svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path fill="${maker(c)[1]}" d="M1 4q0-3 3-3h18q3 0 3 3v25h-5v-3H6v3H1z"/><path fill="#fff" fill-opacity=".88" d="M6 6h14v11H6z"/></svg>`;
+const coll=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'}),cmp=coll.compare;
+const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const tidy=s=>s.trim().replace(/\s+/g,' ');
+
+const color=c=>maker(c)[1];
+let games=[],watch=[],hist=[],all=new Map(),file=null,sort=mem.get('gi-sort'),editing=null,undo=null,tt;
+if(!['az','za','genre','platform'].includes(sort))sort='az';
+
+// Light and dark mode: follows the viewer until the switch is used. data-mode always holds the mode shown.
+const mq=matchMedia('(prefers-color-scheme: dark)');let choice=mem.get('gi-mode');
+const showMode=()=>{const v=root.dataset.theme,m=choice==='dark'||choice==='light'?choice:v==='dark'||v==='light'?v:mq.matches?'dark':'light';root.dataset.mode=m;$('mode').setAttribute('aria-checked',m==='dark')};
+$('mode').onclick=()=>{choice=root.dataset.mode==='dark'?'light':'dark';mem.set('gi-mode',choice);showMode()};
+const modeWatch=new MutationObserver(showMode);modeWatch.observe(root,{attributeFilter:['data-theme']});mq.addEventListener('change',showMode);showMode();
+
+const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};
+const tick=(g,f,l)=>`<label class="tick"><input type="checkbox" data-a="${f}" data-id="${esc(g.id)}" aria-label="${l}: ${esc(g.title)}"${g[f]==='Yes'?' checked':''}>${l}</label>`;
+const row=g=>`<li>${cart(g.platform)}<b>${esc(g.title)}</b><span>${esc(g.platform)}${g.launcher?' · '+esc(g.launcher):''}</span><span>${esc(g.genre)}</span>${g.list==='history'?`<span class="at">${status(g)}<small>${esc(when(g.added))}</small></span><button data-a="drop" data-id="${esc(g.id)}" aria-label="Remove ${esc(g.title)} from history">Remove</button>`:(g.list?`<button class="own" data-a="own" data-id="${esc(g.id)}" aria-label="Move ${esc(g.title)} to inventory">Got it</button>`:`<div class="ticks">${tick(g,'finished','Finished')}${tick(g,'full','100% Achievements')}</div>`)+`<button data-a="edit" data-id="${esc(g.id)}" aria-label="Edit ${esc(g.title)}">Edit</button>`}</li>`;
+function render(){
+  pcSync();
+  for(const b of $('sort').children)b.setAttribute('aria-pressed',b.dataset.s===sort);
+  if(!file)return;
+  const words=fold($('q').value).split(/\s+/).filter(Boolean);
+  const src=cur(),hits=src.filter(g=>{const t=fold([g.title,g.platform,g.genre,g.launcher,g.list==='history'?status(g):''].join(' '));return words.every(w=>t.includes(w))});
+  const d=sort==='za'?-1:1;
+  hits.sort((a,b)=>d*cmp(a.title,b.title)||cmp(a.platform,b.platform));
+  let html='';
+  if(sort==='az'||sort==='za')html=hits.length?`<ul>${hits.map(row).join('')}</ul>`:'';
+  else{
+    const by=new Map();
+    for(const g of hits){const k=fold(g[sort]);by.has(k)||by.set(k,[]);by.get(k).push(g)}
+    html=[...by].sort(([a],[b])=>!a-!b||cmp(a,b)).map(([k,gs])=>`<h2>${k?esc(gs[0][sort]):'No '+sort}<span>${gs.length}</span></h2><ul>${gs.map(row).join('')}</ul>`).join('');
+  }
+  const foc={...document.activeElement?.dataset};
+  $('list').innerHTML=html;
+  if(foc.id)[...$('list').querySelectorAll('[data-id]')].find(b=>b.dataset.id===foc.id&&b.dataset.a===foc.a)?.focus();
+  const n=src.length,s=n===1?' game':' games';
+  $('info').textContent=!n?'':!words.length?n+s:hits.length?`${hits.length} of ${n}${s}`:`No games match “${$('q').value.trim()}”`;
+  $('empty').hidden=n>0;[$('emptyT').textContent,$('emptyS').textContent]={watch:['Your watchlist is empty','Add a game you have your eye on above.'],hist:['No history yet','Games you get or delete from your watchlist will be listed here.']}[tab]||['Your shelf is empty','Add your first game above.'];
+  overview();
+}
+// Counts cover every game owned, whatever is being searched
+const count=(list,f)=>{const m=new Map();for(const g of list){const k=fold(g[f]),e=m.get(k)||{v:g[f],n:0};e.n++;m.set(k,e)}return[...m.values()].sort((a,b)=>!a.v-!b.v||b.n-a.n||cmp(a.v,b.v))};
+function chart(id,f){
+  const rows=count(games.filter(g=>f!=='launcher'||g.launcher),f),max=Math.max(1,...rows.map(x=>x.n));
+  $(id).innerHTML=rows.map(x=>{const v=x.v?esc(x.v):'Not set';return`<div class="col" title="${v}: ${x.n}"><b>${x.n}</b><i style="--h:${x.n/max*100}"></i><span>${v}</span></div>`}).join('');
+  return rows;
+}
+// Line charts: a dot per platform or genre, most owned first. Platform dots take the platform colours, genres their own.
+const lines={byP:{f:'platform',stroke:'var(--edge)',dot:v=>color(v)},byG:{f:'genre',stroke:'var(--genre)',dot:()=>'var(--genre)'}};
+function drawLine(id){
+  const o=lines[id],W0=$(id).clientWidth;if(!W0||!games.length)return;
+  const rows=count(games,o.f).map(x=>({...x,l:x.v?(x.v.length>16?x.v.slice(0,15)+'…':x.v):'Not set'}));
+  const slot=Math.max(W0/rows.length,Math.max(...rows.map(x=>x.l.length))*7.4+12),W=Math.floor(slot*rows.length),max=Math.max(...rows.map(x=>x.n)),top=30,base=176;
+  const X=i=>(slot*(i+.5)).toFixed(1),Y=n=>(base-n/max*(base-top)).toFixed(1);
+  $(id).innerHTML=`<svg width="${W}" height="204" role="img" aria-label="${esc(rows.map(x=>`${x.v||'Not set'}: ${x.n}`).join(', '))}"><path d="M0 ${top}H${W}M0 ${(top+base)/2}H${W}" stroke="var(--line)"/><path d="M0 ${base}H${W}" stroke="var(--edge)"/><path d="M${rows.map((x,i)=>X(i)+' '+Y(x.n)).join('L')}" fill="none" stroke="${o.stroke}" stroke-width="2" stroke-linejoin="round"/>${rows.map((x,i)=>`<g><title>${esc(x.v||'Not set')}: ${x.n}</title><rect x="${(slot*i).toFixed(1)}" width="${slot.toFixed(1)}" height="204" fill="transparent"/><circle cx="${X(i)}" cy="${Y(x.n)}" r="6" fill="${o.dot(x.v)}" stroke="var(--bg)" stroke-width="2"/><text class="v" x="${X(i)}" y="${Y(x.n)-13}">${x.n}</text><text x="${X(i)}" y="196">${esc(x.l)}</text></g>`).join('')}</svg>`;
+}
+const lineSize=new ResizeObserver(es=>es.forEach(e=>drawLine(e.target.id)));for(const id in lines)lineSize.observe($(id));
+// Yes and No bars for a tick box: an unticked game counts as No
+function yesNo(f,text,bars,done,left,all){
+  const n=games.length,y=games.filter(g=>g[f]==='Yes').length,no=n-y,max=Math.max(y,no);
+  $(text).innerHTML=`<strong>${y} of ${n} ${n===1?'game':'games'} ${done}</strong><span>${no?`${no} ${left}`:all}</span>`;
+  $(bars).innerHTML=[['Yes',y,'--ink'],['No',no,'--edge']].map(([l,x,v])=>`<div class="col" title="${l}: ${x}"><b>${x} (${Math.round(x/n*100)}%)</b><i style="--h:${x/max*100};--c:var(${v})${x?'':';height:0'}"></i><span>${l}</span></div>`).join('');
+}
+// Tendency: a bar per genre, split by platform maker in the platform colours
+function lean(gr,n){
+  const used=new Map();
+  const bars=gr.map(x=>{
+    const ps=count(games.filter(g=>fold(g.genre)===fold(x.v)),'platform'),by=new Map();
+    for(const p of ps){const m=maker(p.v);used.set(m[2],m[1]);by.set(m[2],{c:m[1],n:(by.get(m[2])?.n||0)+p.n})}
+    return`<div class="lean"><span>${x.v?esc(x.v):'Not set'}</span><div style="--w:${x.n/Math.max(...gr.map(y=>y.n))*100}%">${ORDER.filter(k=>by.has(k)).map(k=>`<i title="${k}: ${by.get(k).n}" style="--n:${by.get(k).n};--c:${by.get(k).c}"></i>`).join('')}</div><b>${x.n} (${Math.round(x.n/n*100)}%)</b><small>${ps.map(p=>`${p.v?esc(p.v):'No platform'} × ${p.n}`).join(', ')}</small></div>`}).join('');
+  return`<div class="key">${ORDER.filter(k=>used.has(k)).map(k=>`<div><i style="--c:${used.get(k)}"></i>${k}</div>`).join('')}</div>${bars}`;
+}
+const ORDER=[...MAKERS.map(m=>m[2]),'Other'];
+function overview(){
+  const n=games.length;$('overNone').hidden=n>0;$('overBody').hidden=!n;if(!n)return;
+  drawLine('byP');drawLine('byG');yesNo('finished','finText','byF','finished','still to finish.','Everything on your shelf is done.');yesNo('full','achText','byA','at 100%','with achievements left.','Every achievement on your shelf is unlocked.');const gr=count(games,'genre');$('launchBox').hidden=!chart('byL','launcher').length;
+  const set=gr.filter(x=>x.v),top=set.filter(x=>x.n===set[0]?.n),pct=x=>Math.round(x.n/n*100);
+  if(!set.length){$('taste').innerHTML='<strong>Not enough to tell yet</strong><span>Give your games a genre to see what you lean towards.</span>';return}
+  const names=top.map(x=>esc(x.v)),pm=new Map();
+  for(const g of games)if(g.platform&&fold(g.genre)===fold(top[0].v)){const k=fold(g.platform);pm.set(k,{v:g.platform,n:(pm.get(k)?.n||0)+1})}
+  const bp=[...pm.values()].sort((a,b)=>b.n-a.n||cmp(a.v,b.v))[0];
+  const head=top.length>1?`Split between ${names.slice(0,-1).join(', ')} and ${names.at(-1)}`:`You lean towards ${names[0]}`;
+  const line=top.length>1?`${top[0].n} ${top[0].n===1?'game':'games'} each, ${pct(top[0])}% of your shelf apiece.`:`${top[0].n} of ${n} games (${pct(top[0])}%)${bp?`, mostly on ${esc(bp.v)}`:''}.`;
+  $('taste').innerHTML=`<strong>${head}</strong><span>${line}</span>${lean(gr,n)}`;
+}
+function pcSync(){for(const [p,b] of [['platform','launcherBox'],['ePlatform','eLauncherBox']])$(b).hidden=fold(tidy($(p).value))!=='pc';$('add').classList.toggle('pc',!$('launcherBox').hidden)}
+// Overview, Inventory and Watchlist tabs. Inventory and Watchlist share one panel; the add form fills whichever is open.
+let tab=mem.get('gi-tab');if(!['over','inv','watch','hist'].includes(tab))tab='inv';
+const showTab=()=>{
+  for(const b of $('tabs').children){const on=b.dataset.t===tab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on)$('inv').setAttribute('aria-labelledby',b.id)}
+  const w=tab==='watch';$('over').hidden=tab!=='over';$('inv').hidden=tab==='over';
+  $('desc').textContent={watch:'Games that I could buy',hist:'Games that left my watchlist'}[tab]||'';$('desc').hidden=!$('desc').textContent;$('finBox').hidden=w;$('add').classList.toggle('wl',w);$('addBtn').textContent=w?'Add to watchlist':'Add game';
+};
+const goTab=t=>{tab=t;mem.set('gi-tab',t);showTab();render()};
+$('tabs').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(t)goTab(t)};
+$('tabs').onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();const o=['over','inv','watch','hist'];goTab(o[(o.indexOf(tab)+d+4)%4]);$('tabs').querySelector('[aria-selected=true]').focus()}};
+const byId=id=>all.get(id);
+// History keeps a record of each game that left the watchlist. Its status is looked up, so it stays true if the game is later deleted from the inventory.
+const status=h=>games.some(g=>g.id===h.gameId)?'In inventory':'Deleted';
+const record=g=>({title:g.title,platform:g.platform,genre:g.genre,launcher:g.launcher,list:'history',gameId:g.id,added:Date.now()});
+const cur=()=>({watch,hist})[tab]||games;
+// The presets come first, then anything else already typed
+const options=(f,base)=>{const m=new Map();for(const v of [...base,...games.map(g=>g[f]),...watch.map(g=>g[f])])if(v&&!m.has(fold(v)))m.set(fold(v),v);return[...m.values()]};
+const match=(f,base,v)=>options(f,base).find(o=>fold(o)===fold(v))||v;
+const read=p=>{const platform=match('platform',PLATFORMS,tidy($(p[1]).value));return{title:tidy($(p[0]).value),platform,genre:match('genre',GENRES,tidy($(p[2]).value)),launcher:fold(platform)==='pc'?match('launcher',LAUNCHERS,tidy($(p[3]).value)):'',finished:yn($(p[4]).value.trim())}};
+const ADD=['title','platform','genre','launcher','finished'],EDIT=['eTitle','ePlatform','eGenre','eLauncher','eFinished'],SNAP=['title','platform','genre','q','launcher','finished'];
+
+// Pick-or-type fields: the arrow or a click lists everything, typing narrows the list
+for(const [id,f,base] of [['platform','platform',PLATFORMS],['genre','genre',GENRES],['ePlatform','platform',PLATFORMS],['eGenre','genre',GENRES],['launcher','launcher',LAUNCHERS],['eLauncher','launcher',LAUNCHERS],['finished','finished',YESNO],['eFinished','finished',YESNO]]){
+  const inp=$(id),pop=$(id+'L'),btn=pop.previousElementSibling;let at=-1;
+  const shut=()=>{pop.hidden=true;at=-1;inp.setAttribute('aria-expanded','false');inp.removeAttribute('aria-activedescendant')};
+  const show=q=>{const o=options(f,base).filter(v=>fold(v).includes(fold(q)));at=-1;inp.removeAttribute('aria-activedescendant');
+    if(!o.length)return shut();
+    pop.innerHTML=o.map((v,i)=>`<div role="option" id="${id}O${i}">${esc(v)}</div>`).join('');pop.hidden=false;pop.scrollTop=0;inp.setAttribute('aria-expanded','true')};
+  const pick=el=>{inp.value=el.textContent;shut();pcSync();keep()};
+  const move=d=>{const o=pop.children;o[at]?.removeAttribute('aria-selected');at=at<0&&d<0?o.length-1:(at+d+o.length)%o.length;o[at].setAttribute('aria-selected','true');o[at].scrollIntoView({block:'nearest'});inp.setAttribute('aria-activedescendant',o[at].id)};
+  inp.oninput=e=>{if(f==='finished')inp.value=e.inputType?.startsWith('delete')?'':yn(inp.value.trim()); // y or n fills in the whole word
+    if(f==='finished'&&inp.value)shut();else show(inp.value.trim());pcSync()};
+  inp.onclick=()=>{if(pop.hidden)show('')};
+  inp.onblur=shut;
+  btn.onmousedown=pop.onmousedown=e=>e.preventDefault();
+  btn.onclick=()=>{if(pop.hidden){inp.focus();show('')}else shut()};
+  pop.onclick=e=>{const o=e.target.closest('[role=option]');if(o)pick(o)};
+  inp.onkeydown=e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(pop.hidden)show('');if(!pop.hidden)move(e.key==='ArrowDown'?1:-1)}
+    else if(e.key==='Enter'&&at>=0){e.preventDefault();pick(pop.children[at])}
+    else if(e.key==='Escape'&&!pop.hidden){e.preventDefault();e.stopPropagation();shut()}
+  };
+}
+
+function toast(msg,fn){clearTimeout(tt);undo=fn;$('toast').firstElementChild.textContent=msg;$('toast').lastElementChild.hidden=!fn;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,fn?8000:5000)}
+$('toast').lastElementChild.onclick=()=>{$('toast').hidden=true;undo?.()};
+// Handing changes to the list: everything goes through put(), which redraws the page and saves to the .csv file
+const put=fn=>{fn();changed()};
+const patch=(id,p)=>{if(all.has(id))all.set(id,{...all.get(id),...p})};
+
+$('add').onsubmit=e=>{
+  e.preventDefault();const w=tab==='watch',g={...read(ADD),list:w?'watch':''};if(w)g.finished='';
+  if(!file)return;if(!g.title){$('title').value='';$('title').focus();return}
+  const same=l=>l.some(x=>fold(x.title)===fold(g.title)&&fold(x.platform)===fold(g.platform)),dup=same(w?watch:games),own=w&&same(games);
+  const id=crypto.randomUUID();
+  $('title').value=$('finished').value='';$('title').focus(); // platform and genre stay, for adding several in a row
+  put(()=>all.set(id,{...g,full:w?'':'No',finished:w?'':g.finished||'No',added:Date.now()}));
+  toast((dup?`Added another copy of ${g.title}`:`Added ${g.title}`)+(w?' to your watchlist':tab==='hist'?' to your inventory':'')+(own?'. You already own it':''),()=>put(()=>all.delete(id)));
+};
+function openEdit(id,vals){
+  const g=byId(id);if(!g)return;
+  editing=id;$('eFinBox').hidden=!!g.list;EDIT.forEach((f,i)=>$(f).value=vals?vals[i]??'':g[ADD[i]]||'');pcSync();
+  if(!$('dlg').open)$('dlg').showModal();
+}
+$('list').onclick=e=>{
+  const b=e.target.closest('button'),id=b?.dataset.id,g=all.get(id),h='h-'+id;if(!g)return;
+  if(b.dataset.a==='edit')return openEdit(id);
+  if(b.dataset.a==='drop'){put(()=>all.delete(id));return toast(`Removed ${g.title} from history`,()=>put(()=>all.set(id,g)))}
+  put(()=>{patch(id,{list:'',finished:'No',full:'No'});all.set(h,record({...g,id}))});
+  toast(`Moved ${g.title} to your inventory`,()=>put(()=>{patch(id,{list:'watch',finished:'',full:''});all.delete(h)}));
+};
+$('list').onchange=e=>{const b=e.target;if(['finished','full'].includes(b.dataset.a))put(()=>patch(b.dataset.id,{[b.dataset.a]:b.checked?'Yes':'No'}))};
+$('cancel').onclick=()=>$('dlg').close();
+$('dlg').onclose=()=>{editing=null;keep()};
+$('edit').onsubmit=e=>{
+  e.preventDefault();const id=editing,g=read(EDIT);if(!g.title)return $('eTitle').focus();
+  g.finished=byId(id)?.list?'':g.finished||'No';$('dlg').close();put(()=>patch(id,g));
+};
+$('del').onclick=()=>{
+  const id=editing,g=all.get(id),h='h-'+id,w=g?.list==='watch';$('dlg').close();if(!g)return; // a game deleted from the watchlist goes to History
+  put(()=>{all.delete(id);if(w)all.set(h,record({...g,id}))});
+  toast(`Deleted ${g.title}`,()=>put(()=>{all.set(id,g);if(w)all.delete(h)}));
+};
+$('q').oninput=render;
+$('sort').onclick=e=>{const s=e.target.dataset.s;if(s){sort=s;mem.set('gi-sort',s);render()}};
+
+// CSV: one file holds the inventory, the watchlist and the history. Columns someone adds in a spreadsheet are kept.
+const HEAD=['Title','Platform','Genre','Launcher','Finished','100% Achievements','List','Status','Added','ID'];
+const quote=v=>/[",;\t\r\n]/.test(v=String(v??''))?'"'+v.replace(/"/g,'""')+'"':v;
+const cell=v=>{v=String(v??'');return quote(/^['=+\-@\t]/.test(v)?"'"+v:v)}; // a leading ' stops spreadsheets running a title as a formula
+const day=t=>{const d=new Date(t);return!t?'':isNaN(d)?String(t):d.toISOString()};
+const toCSV=()=>{
+  const line=(a,x)=>[...a.map(cell),...x.map(quote)].join(file.sep);
+  return'\ufeff'+[line(HEAD,file.extra),...[...games,...watch,...hist].sort((a,b)=>cmp(a.list,b.list)||cmp(a.title,b.title)).map(g=>line([g.title,g.platform,g.genre,g.launcher,g.finished,g.full,{watch:'Watchlist',history:'History'}[g.list]||'Inventory',g.list==='history'?status(g):'',day(g.added),g.id],file.extra.map(h=>g.x?.[h])))].join('\r\n')+'\r\n'};
+const decode=buf=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{return new TextDecoder('windows-1252').decode(buf)}};
+function parseCSV(t){
+  t=t.replace(/^\ufeff/,'').replace(/^sep=.\r?\n/i,'');
+  const first=t.split(/\r?\n/,1)[0],sep=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0]; // Excel writes ; in some countries
+  const out=[];let row=[],v='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c!=='"')v+=c;else if(t[i+1]==='"'){v+='"';i++}else q=false}
+    else if(c==='"'&&!v)q=true;
+    else if(c===sep){row.push(v);v=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(v);out.push(row);row=[];v=''}
+    else v+=c}
+  if(v||row.length){row.push(v);out.push(row)}
+  return{sep,rows:out.filter(l=>l.some(x=>x.trim()))};
+}
+const key=g=>[g.title,g.platform,g.list||''].map(fold).join('\n');
+// Turns the text of a .csv file into games. Null means it isn't a game list.
+function readCSV(text){
+  const {sep,rows:[head=[],...lines]}=parseCSV(text),names=head.map(h=>fold(h.trim())),at=Object.fromEntries(HEAD.map(h=>[h,names.indexOf(fold(h))]));
+  if(at.Platform<0)at.Platform=names.indexOf('console');
+  if(!head.length)return{sep:',',extra:[],list:[]};if(at.Title<0)return null;
+  const known=new Set(Object.values(at)),cols=[];
+  head.forEach((h,i)=>{if(known.has(i)||!h.trim()&&!lines.some(l=>l[i]?.trim()))return;let n=h.trim()||'Column '+(i+1);while(cols.some(c=>c.n===n)||HEAD.some(k=>fold(k)===fold(n)))n+=' (2)';cols.push({n,i})});
+  const ids=new Set(),yes=v=>/^(y|s[ií]?$|true|verdadero|1$|x$)/i.test(v)?'Yes':'No';
+  const list=lines.map(l=>{
+    const get=h=>tidy((l[at[h]]??'').replace(/^'(?=['=+\-@\t])/,'')),type=get('List'),list=/^watch/i.test(type)?'watch':/^hist/i.test(type)?'history':'';
+    const pf=get('Platform'),platform=PLATFORMS.find(p=>fold(p)===fold(pf))||pf,added=get('Added'),dmy=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(added);
+    let id=get('ID');const gameId=list==='history'&&id.startsWith('h-')?id.slice(2):'';
+    if(!id||ids.has(id)||(list==='history')!==id.startsWith('h-'))id=(list==='history'?'h-':'')+crypto.randomUUID();ids.add(id);
+    const time=dmy&&+dmy[2]<13?+new Date(dmy[3],dmy[2]-1,dmy[1]):Date.parse(added);
+    return{id,title:get('Title')||'Untitled',platform,genre:get('Genre'),launcher:fold(platform)==='pc'?get('Launcher'):'',finished:list?'':yes(get('Finished')),full:list?'':yes(get('100% Achievements')),list,added:time||added,...(list==='history'&&{gameId,inv:/^in/i.test(get('Status'))}),...(cols.length&&{x:Object.fromEntries(cols.map(c=>[c.n,l[c.i]??'']))})};
+  });
+  // Files without IDs: point each history entry at the game of the same name
+  for(const g of list)if(g.list==='history'){if(g.inv&&!list.some(o=>!o.list&&o.id===g.gameId)){const o=list.find(o=>!o.list&&key(o)===key({...g,list:''}));if(o)g.gameId=o.id}delete g.inv}
+  return{sep,extra:cols.map(c=>c.n),list};
+}
+
+// The open .csv file is the only place games are kept. Where the browser allows it (Chrome and Edge on a computer, outside Claude)
+// every change is written straight into the file. Everywhere else the page works on the opened copy until it is saved again.
+const framed=(()=>{try{return self!==top}catch{return true}})();
+let direct=!window.claude?.use&&!framed&&isSecureContext&&'showOpenFilePicker'in window&&'showSaveFilePicker'in window;
+const TYPES=[{description:'Game list',accept:{'text/csv':['.csv']}}],NEW='game-inventory.csv';
+let rev=0,saved=0,writing=null,trouble='',leaving=false,note='',retry,last=null,old=null;
+const unsaved=()=>!!file&&rev!==saved;
+const say=m=>$('io').textContent=m,gateSay=m=>$('gateMsg').textContent=m;
+const changed=()=>{rev++;note='';refresh();showFile();if(file.handle)flush();keep()};
+function refresh(){const l=[...all].map(([id,g])=>({...g,id}));games=l.filter(g=>!g.list);watch=l.filter(g=>g.list==='watch');hist=l.filter(g=>g.list==='history');render()}
+
+function bar(msg,acts){
+  const had=$('fActs').contains(document.activeElement);
+  $('fName').textContent=file.name;if($('fMsg').textContent!==msg)$('fMsg').textContent=msg;
+  $('fActs').replaceChildren(...acts.map(([t,fn,main])=>Object.assign(document.createElement('button'),{type:'button',textContent:t,onclick:fn,className:main?'main':'alt'})));
+  if(had)$('fActs').firstElementChild?.focus();
+}
+function showFile(){
+  $('gate').hidden=!!file;$('app').hidden=$('file').hidden=!file;if(!file)return;
+  $('file').classList.toggle('warn',!!trouble||leaving||!file.handle&&unsaved());
+  const other=['Change file',()=>{if(unsaved()){leaving=true;showFile()}else shut()}],copy=['Save a copy',saveCopy];
+  if(leaving)return bar('Your latest changes are not in the file yet.',[[file.handle?'Save a copy':'Save .csv file',file.handle?saveCopy:download,1],['Close without saving',shut],['Keep working',()=>{leaving=false;showFile()}]]);
+  if(!file.handle)return unsaved()?bar(note||'You have changes that are not saved yet.',[['Save .csv file',download,1],other]):bar(note||'No unsaved changes.',[other]);
+  if(trouble==='clash')return bar('This file was changed somewhere else after you opened it.',[['Load the file’s version',reload],['Keep mine',keepMine],copy]);
+  if(trouble==='perm')return bar('Your browser needs your permission to save to this file.',[['Allow saving',allow,1],copy,other]);
+  if(trouble==='gone')return bar('This file was moved, renamed or deleted.',[['Save to a new file',saveAs,1],copy,other]);
+  if(trouble)return bar('Couldn’t save. If the file is open in another program, such as Excel, close it there. Trying again…',[['Try now',flush,1],copy,other]);
+  bar(unsaved()?'Saving…':'Saved on this computer.',[other]);
+}
+function shut(){clearTimeout(retry);file=null;all=new Map();rev=saved=0;trouble='';leaving=false;note='';$('toast').hidden=true;gateSay('');refresh();showGate();showFile();keep();$('open').focus()}
+
+// Opens the text of a file. The file itself isn't touched until something changes.
+function load(text,f){
+  const r=readCSV(text);if(!r)return false;
+  all=new Map(r.list.map(({id,...g})=>[id,g]));file={...f,text,sep:r.sep,extra:r.extra};rev=saved=0;trouble='';leaving=false;note='';clearTimeout(retry);say('');gateSay('');$('toast').hidden=true;
+  refresh();showFile();reopen();keep();return true;
+}
+const NOT='That file has no Title column, so it isn’t a game list. It was not changed.';
+async function openFile(f,handle){
+  if(f.size>2e7)return gateSay('That file is too big to be a game list.');
+  if(!load(decode(await f.arrayBuffer()),{name:f.name,handle,stamp:f.lastModified}))return gateSay(NOT);
+  if(handle){remember(handle);return true}
+}
+// Writes the list into the open file, one write at a time, and never over changes made elsewhere
+function flush(){
+  return writing??=(async()=>{
+    clearTimeout(retry);
+    try{
+      while(file?.handle&&rev!==saved){
+        const f=file,r=rev,now=await f.handle.getFile();
+        if(now.lastModified!==f.stamp&&decode(await now.arrayBuffer())!==f.text){trouble='clash';break}
+        if(file!==f)break;
+        const text=toCSV(),w=await f.handle.createWritable();
+        try{await w.write(text);await w.close()}catch(e){w.abort().catch(()=>{});throw e}
+        f.text=text.slice(1);f.stamp=(await f.handle.getFile()).lastModified;
+        if(file===f){saved=r;trouble=''}
+        if(old?.used){old=null;try{localStorage.removeItem('gi-games')}catch{}}
+      }
+    }catch(e){trouble={NotAllowedError:'perm',NotFoundError:'gone'}[e?.name]||'busy';if(trouble==='busy')retry=setTimeout(flush,4000)}
+    writing=null;if(leaving&&!unsaved())leaving=false;showFile();
+  })();
+}
+// Coming back to the page picks up changes made to the file in a spreadsheet or another tab
+async function look(){
+  const f=file;if(!f?.handle||writing||trouble||$('dlg').open)return;
+  try{
+    const now=await f.handle.getFile();if(now.lastModified===f.stamp)return;
+    const text=decode(await now.arrayBuffer());if(file!==f||writing)return;
+    if(text===f.text){f.stamp=now.lastModified;return}
+    if(unsaved()||!load(text,{name:f.name,handle:f.handle,stamp:now.lastModified})){trouble='clash';showFile()}else toast(`Loaded the changes made to ${f.name}`);
+  }catch(e){if(e?.name==='NotFoundError'&&file===f){trouble='gone';showFile()}}
+}
+addEventListener('focus',look);document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});
+addEventListener('beforeunload',e=>{if(unsaved())e.preventDefault()});
+async function reload(){try{const h=file.handle,f=await h.getFile();if(!load(decode(await f.arrayBuffer()),{name:f.name,handle:h,stamp:f.lastModified}))toast(NOT)}catch{trouble='gone';showFile()}}
+async function keepMine(){try{const f=await file.handle.getFile();file.text=decode(await f.arrayBuffer());file.stamp=f.lastModified;if(rev===saved)rev++;flush()}catch{trouble='gone';showFile()}}
+async function allow(){try{if(await file.handle.requestPermission({mode:'readwrite'})!=='granted')return;trouble='';await flush()}catch{}showFile()}
+async function saveAs(){try{const h=await showSaveFilePicker({suggestedName:file.name,types:TYPES,id:'games'}),f=await h.getFile();file={...file,name:h.name,handle:h,stamp:f.lastModified,text:decode(await f.arrayBuffer())};rev++;trouble='';remember(h);flush()}catch{}}
+
+// Saving a copy through the browser's downloads
+const saver=window.claude?.use?claude.use('downloads').catch(()=>null).then(d=>d&&((filename,data)=>d.save({filename,data})))
+  :Promise.resolve((name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)});
+async function send(name){
+  const s=await saver;if(!s)return'Files can’t be saved here. Open the page in a browser while signed in to Claude.';
+  try{await s(name,toCSV())}catch(e){return e?.code==='declined'?'The file was not saved.':e?.code==='host_unavailable'?'This app can’t save files. Open the page in a browser on a computer.':'The file could not be saved. Try again in a moment.'}
+}
+async function download(){
+  const r=rev,f=file,bad=await send(f.name);if(file!==f)return;
+  leaving=false;if(!bad)saved=r;note=bad||'Saved to your downloads. Open that newest copy next time.';showFile();say(note);keep();
+}
+async function saveCopy(){
+  const d=new Date(),name=`${file.name.replace(/\.csv$/i,'')}-copy-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.csv`,bad=await send(name);
+  toast(bad||`Saved a copy as ${name}`);
+}
+$('save').onclick=()=>file.handle?saveCopy():download();
+
+// Opening, starting and importing
+let want='';const choose=w=>{want=w;$('csv').click()};
+const pickErr=e=>{if(e?.name==='AbortError')return true;if(e?.name==='SecurityError'){direct=false;showGate();return false}gateSay('That file could not be opened. If it is open in another program, close it there and try again.');return true};
+$('open').onclick=async()=>{
+  if(!direct)return choose('open');
+  try{const [h]=await showOpenFilePicker({types:TYPES,id:'games'});if(await openFile(await h.getFile(),h)&&await h.requestPermission({mode:'readwrite'}).catch(()=>'')!=='granted'){trouble='perm';showFile()}}catch(e){if(!pickErr(e))choose('open')}
+};
+async function begin(list=[]){
+  const fill=()=>{for(const {id,...g} of list)all.set(id,g)};
+  if(!direct){load('',{name:NEW});if(list.length){fill();changed()}return $('title').focus()}
+  try{
+    const h=await showSaveFilePicker({suggestedName:NEW,types:TYPES,id:'games'}),f=await h.getFile();
+    if(await openFile(f,h)){fill();if(list.length)old.used=true;changed();$('title').focus()}
+  }catch(e){if(!pickErr(e))begin(list)}
+}
+$('fresh').onclick=()=>begin();
+$('older').onclick=()=>begin(old.list);
+$('again').onclick=async()=>{
+  const h=last;try{if(await h.requestPermission({mode:'readwrite'})!=='granted')return gateSay('The page needs your permission to read and save that file.');await openFile(await h.getFile(),h)}
+  catch(e){if(e?.name==='NotFoundError'){last=null;remember(null);showGate();gateSay(`${h.name} was moved, renamed or deleted. Open it from where it is now.`)}else pickErr(e)}
+};
+$('import').onclick=()=>choose('import');
+$('csv').onchange=async()=>{
+  const f=$('csv').files[0];if(!f)return;const tell=want==='open'?gateSay:say;
+  try{
+    if(want==='open')await openFile(f);
+    else if(f.size>2e7)say('That file is too big to be a game list.');
+    else{const text=decode(await f.arrayBuffer());merge(text)}
+  }catch{tell('That file could not be read. If it is open in another program, close it there and try again.')}
+  $('csv').value='';
+};
+// Import adds what the open list doesn't have yet
+function merge(text){
+  const r=readCSV(text);if(!r)return say('That file has no Title column, so nothing was imported. Use a file saved from this page.');
+  const have=new Map(),now=new Map(),todo=[],before={all:new Map(all),extra:file.extra};let skip=0;
+  for(const g of [...games,...watch,...hist]){const k=key(g);have.set(k,[...have.get(k)||[],g.id])}
+  for(const g of r.list){
+    const mine=have.get(key(g));if(mine?.length){now.set(g.id,mine.shift());skip++;continue}
+    const id=all.has(g.id)?(g.list==='history'?'h-':'')+crypto.randomUUID():g.id;now.set(g.id,id);todo.push([id,g]);
+  }
+  const n=x=>`${x} ${x===1?'entry':'entries'}`,had=skip?` ${skip} ${skip===1?'was':'were'} already here.`:'';
+  if(!todo.length)return say(skip?'Nothing new to import.'+had:'No games found in that file.');
+  put(()=>{for(const [id,{id:_,...g}] of todo){if(g.list==='history'){g.gameId=now.get(g.gameId)||g.gameId;if(g.gameId&&!all.has('h-'+g.gameId)){all.set('h-'+g.gameId,g);continue}}all.set(id,g)}file.extra=[...new Set([...file.extra,...r.extra])]});
+  say(`Imported ${n(todo.length)}.${had}`);
+  toast(`Imported ${n(todo.length)}`,()=>{put(()=>{all=before.all;file.extra=before.extra});say('Import undone.')});
+}
+
+// Chrome and Edge can remember which file was open. Only the pointer to the file is stored, never the games.
+const idb=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('gi-file',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>{r.result.close();ok(q.result)};t.onerror=t.onabort=()=>no(t.error)}}).catch(()=>null);
+const remember=h=>{last=h;return idb('readwrite',s=>h?s.put(h,'last'):s.delete('last'))};
+function showGate(){
+  $('gateP').textContent=direct?'Your games are kept in a .csv file on your computer, and nowhere else. Open yours, and every change is saved into it as you go.':'Your games are kept in a .csv file on your computer, and nowhere else. Open yours, make your changes, then save the file again before you leave.';
+  $('gateWhy').hidden=direct;$('gateWhy').textContent=window.claude?.use?'A page inside Claude can’t write into your file by itself. The downloaded version of this page, opened in Chrome or Edge on a computer, saves every change as you go.':'This browser can’t write into your file by itself. Chrome and Edge on a computer can, and save every change as you go.';$('again').hidden=!(direct&&last);if(last)$('again').textContent='Continue with '+last.name;$('open').className=direct&&last?'alt':'main';
+  $('older').hidden=!old;if(old)$('older').textContent=`Bring in the ${old.list.length} ${old.list.length===1?'entry':'entries'} this browser kept before`;
+  $('dataP').textContent=direct?'Everything is in the .csv file you have open. Save a copy as a backup, or import another .csv file to add its games to this one.':'Save your inventory, watchlist and history as a .csv file, or import another .csv file to add its games to this one.';
+  $('save').textContent=direct?'Save a copy':'Save .csv file';
+}
+
+// Unsaved typing and the open list survive a page update
+const hot=window.claude?.hot;let pend=null;
+const keep=()=>hot?.snapshot?.(()=>({f:SNAP.map(i=>$(i).value),edit:editing&&{id:editing,v:EDIT.map(i=>$(i).value)},file:file&&{name:file.name,csv:toCSV(),unsaved:unsaved()}}));
+addEventListener('input',keep);
+const back=d=>{if(d?.f)SNAP.forEach((i,n)=>{if(!$(i).value)$(i).value=d.f[n]||''});pend=d?.edit;if(d?.file&&!file&&load(d.file.csv.replace(/^\ufeff/,''),{name:d.file.name})&&d.file.unsaved){rev++;showFile()}};
+function reopen(){if(pend){const p=pend;pend=null;openEdit(p.id,p.v)}}
+
+async function start(){
+  // Earlier versions kept games in the browser. Offer them once, so they can move into a file.
+  try{const o=Object.entries(JSON.parse(localStorage.getItem('gi-games'))||{}).map(([id,g])=>({...g,id,list:['watch','history'].includes(g.list)?g.list:'',title:String(g.title||'Untitled'),platform:String(g.platform??g.console??''),genre:String(g.genre??''),launcher:String(g.launcher??''),finished:g.list?'':yn(String(g.finished??''))||'No',full:g.list?'':yn(String(g.full??''))||'No'}));if(o.length)old={list:o}}catch{}
+  showGate();showFile();showTab();render();
+  if(hot?.ready)hot.ready(back);else back(hot?.data);
+  if(!direct)return;
+  const h=await idb('readonly',s=>s.get('last'));if(!h||file)return;last=h;showGate();
+  try{if(await h.queryPermission({mode:'readwrite'})==='granted')await openFile(await h.getFile(),h)}catch{}
+}
+start();
+}
+</script></body></html>
